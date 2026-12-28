@@ -84,10 +84,11 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        puzzleTab = ModeTab(this, R.drawable.ic_puzzle, getString(R.string.mode_puzzle)).apply {
+        val compactTabs = resources.configuration.screenWidthDp < 720
+        puzzleTab = ModeTab(this, R.drawable.ic_puzzle, getString(R.string.mode_puzzle), compactTabs).apply {
             setOnClickListener { shapesMode = false; updateMode() }
         }
-        shapesTab = ModeTab(this, R.drawable.ic_shapes, getString(R.string.mode_shapes)).apply {
+        shapesTab = ModeTab(this, R.drawable.ic_shapes, getString(R.string.mode_shapes), compactTabs).apply {
             setOnClickListener { shapesMode = true; updateMode() }
         }
         header.addView(puzzleTab, LinearLayout.LayoutParams(-2, dp(60f)))
@@ -291,7 +292,7 @@ class ShapePreview(context: Context, private val count: Int) : View(context) {
 }
 
 /** Big pill button for switching between the puzzle and shapes games. */
-class ModeTab(context: Context, icon: Int, label: String) : LinearLayout(context) {
+class ModeTab(context: Context, icon: Int, label: String, compact: Boolean) : LinearLayout(context) {
     private val iconView = ImageView(context).apply { setImageResource(icon) }
     private val text = TextView(context).apply {
         this.text = label
@@ -303,12 +304,12 @@ class ModeTab(context: Context, icon: Int, label: String) : LinearLayout(context
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         val p = context.dp(16f)
-        setPadding(p, 0, p + context.dp(4f), 0)
+        setPadding(p, 0, if (compact) p - context.dp(8f) else p + context.dp(4f), 0)
         elevation = context.dp(3f).toFloat()
         isClickable = true
         isFocusable = true
         addView(iconView, LayoutParams(context.dp(36f), context.dp(36f)).apply { marginEnd = context.dp(8f) })
-        addView(text)
+        if (!compact) addView(text)
         contentDescription = label
         refresh()
     }
