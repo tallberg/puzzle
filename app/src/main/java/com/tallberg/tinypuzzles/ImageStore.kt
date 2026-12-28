@@ -90,7 +90,13 @@ object ImageStore {
         }
 
         val file = File(photoDir(context), "photo_${System.currentTimeMillis()}.jpg")
-        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        val written = runCatching {
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }.getOrDefault(false)
+        if (!written) {
+            file.delete()
+            return null
+        }
         PuzzleImage("file:${file.name}", file = file)
     }.getOrNull()
 
