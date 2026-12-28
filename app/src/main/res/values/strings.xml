@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Tiny Puzzles</string>
+    <string name="add_photo">Add your own picture</string>
+    <string name="remove_photo_title">Remove this picture?</string>
+    <string name="remove">Remove</string>
+    <string name="cancel">Cancel</string>
+    <string name="pieces_count">%d pieces</string>
+    <string name="home">Home</string>
+    <string name="again">Play again</string>
+    <string name="next">Next picture</string>
+    <string name="import_failed">Could not open that picture</string>
+    <string name="mode_puzzle">Puzzle</string>
+    <string name="mode_shapes">Shapes</string>
+    <string name="shapes_count">%d shapes</string>
+</resources>
