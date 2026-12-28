@@ -75,11 +75,14 @@ object ImageStore {
         var bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
             ?: return null
 
-        val rotation = resolver.openInputStream(uri)?.use {
-            ExifInterface(it).rotationDegrees
-        } ?: 0
-        if (rotation != 0) {
-            val m = Matrix().apply { postRotate(rotation.toFloat()) }
+        val exif = resolver.openInputStream(uri)?.use { ExifInterface(it) }
+        val rotation = exif?.rotationDegrees ?: 0
+        val flipped = exif?.isFlipped ?: false
+        if (rotation != 0 || flipped) {
+            val m = Matrix().apply {
+                postRotate(rotation.toFloat())
+                if (flipped) postScale(-1f, 1f)
+            }
             bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true)
         }
         val scale = MAX_STORED_DIM.toFloat() / max(bitmap.width, bitmap.height)
