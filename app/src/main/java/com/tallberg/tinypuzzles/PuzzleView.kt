@@ -53,11 +53,6 @@ class PuzzleView @JvmOverloads constructor(
         var placed = false
     }
 
-    private class Confetti(
-        var x: Float, var y: Float, var vx: Float, var vy: Float,
-        var angle: Float, val spin: Float, val color: Int, val size: Float,
-    )
-
     private val density = resources.displayMetrics.density
 
     private var source: Bitmap? = null
@@ -81,7 +76,7 @@ class PuzzleView @JvmOverloads constructor(
 
     private var complete = false
     private var celebrateStart = 0L
-    private val confetti = mutableListOf<Confetti>()
+    private val confetti = Confetti(density)
     private var lastFrame = 0L
 
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -103,7 +98,6 @@ class PuzzleView @JvmOverloads constructor(
         color = 0x99A07850.toInt()
         pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
     }
-    private val confettiPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
 
     fun setPuzzle(bitmap: Bitmap, cols: Int, rows: Int) {
@@ -343,7 +337,7 @@ class PuzzleView @JvmOverloads constructor(
         val allHome = complete && !animating
         if (allHome && celebrateStart == 0L) {
             celebrateStart = now
-            spawnConfetti()
+            confetti.spawn(width, height)
         }
 
         if (celebrateStart != 0L) {
@@ -367,15 +361,8 @@ class PuzzleView @JvmOverloads constructor(
             for (p in pieces) drawPiece(canvas, p)
         }
 
-        if (confetti.isNotEmpty()) {
-            for (c in confetti) {
-                confettiPaint.color = c.color
-                canvas.save()
-                canvas.translate(c.x, c.y)
-                canvas.rotate(c.angle)
-                canvas.drawRect(-c.size / 2, -c.size / 4, c.size / 2, c.size / 4, confettiPaint)
-                canvas.restore()
-            }
+        if (confetti.isActive) {
+            confetti.draw(canvas)
             animating = true
         }
 
@@ -416,37 +403,8 @@ class PuzzleView @JvmOverloads constructor(
                 }
             }
         }
-        if (confetti.isNotEmpty()) {
-            val s = dt / 1000f
-            val g = 900 * density
-            for (c in confetti) {
-                c.vy += g * s * 0.35f
-                c.x += c.vx * s
-                c.y += c.vy * s
-                c.angle += c.spin * s
-            }
-            confetti.removeAll { it.y > height + 40 * density }
-        }
+        confetti.step(dt, height)
         return moving
     }
 
-    private fun spawnConfetti() {
-        val colors = intArrayOf(
-            0xFFFF5C8A.toInt(), 0xFFFFD23F.toInt(), 0xFF4CB6F0.toInt(),
-            0xFF7ED957.toInt(), 0xFFFF8A3D.toInt(), 0xFFB57EDC.toInt(),
-        )
-        val rnd = Random(SystemClock.uptimeMillis())
-        repeat(140) {
-            confetti += Confetti(
-                x = rnd.nextFloat() * width,
-                y = -rnd.nextFloat() * height * 0.6f,
-                vx = (rnd.nextFloat() - 0.5f) * 160 * density,
-                vy = rnd.nextFloat() * 120 * density,
-                angle = rnd.nextFloat() * 360,
-                spin = (rnd.nextFloat() - 0.5f) * 720,
-                color = colors[rnd.nextInt(colors.size)],
-                size = (10 + rnd.nextFloat() * 10) * density,
-            )
-        }
-    }
 }

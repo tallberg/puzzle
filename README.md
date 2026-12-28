@@ -1,10 +1,16 @@
 # Tiny Puzzles
 
-Jigsaw puzzle app for toddlers (2–3 years), Android 8.0+.
+Puzzle games for toddlers (2–3 years), Android 8.0+. Two modes, switched with the big tabs on the home screen:
 
+**Puzzle** – jigsaw puzzles
 - 8 built-in pictures, plus "add your own" via the system photo picker (no permissions needed). Long-press an own photo to remove it.
 - Difficulty picked by sight: 2, 4, 6 or 9 pieces.
 - Faint picture guide on the board, generous snap-to-place, sounds and haptics, confetti on completion.
+
+**Shapes** – drag-and-drop shape matching
+- Drag each coloured shape (circle, square, triangle, star, heart, diamond) onto its matching dashed outline.
+- Pick 2–5 shapes; "next" adds one more shape, up to 5.
+- Right shape snaps in; a wrong one plays a soft tone and glides back to the tray.
 
 ## Build
 

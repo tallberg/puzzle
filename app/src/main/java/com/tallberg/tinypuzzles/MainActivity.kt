@@ -40,6 +40,16 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     private val levelViews = mutableListOf<LevelChip>()
     private lateinit var adapter: ImageAdapter
+    private val shapesAdapter = ShapeLevelAdapter()
+    private lateinit var grid: RecyclerView
+    private lateinit var puzzleTab: ModeTab
+    private lateinit var shapesTab: ModeTab
+
+    private var shapesMode: Boolean
+        get() = prefs.getBoolean("shapes_mode", false)
+        set(v) {
+            prefs.edit().putBoolean("shapes_mode", v).apply()
+        }
 
     private var level: Int
         get() = prefs.getInt("level", 1).coerceIn(0, levels.lastIndex)
@@ -74,12 +84,15 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(TextView(this).apply {
-            text = getString(R.string.app_name)
-            textSize = 30f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(getColor(R.color.text))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        puzzleTab = ModeTab(this, R.drawable.ic_puzzle, getString(R.string.mode_puzzle)).apply {
+            setOnClickListener { shapesMode = false; updateMode() }
+        }
+        shapesTab = ModeTab(this, R.drawable.ic_shapes, getString(R.string.mode_shapes)).apply {
+            setOnClickListener { shapesMode = true; updateMode() }
+        }
+        header.addView(puzzleTab, LinearLayout.LayoutParams(-2, dp(60f)))
+        header.addView(shapesTab, LinearLayout.LayoutParams(-2, dp(60f)).apply { marginStart = dp(10f) })
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
         levels.forEachIndexed { i, (c, r) ->
             val chip = LevelChip(this, c, r).apply {
@@ -97,14 +110,22 @@ class MainActivity : ComponentActivity() {
 
         val span = max(2, (resources.configuration.screenWidthDp - 40) / 190)
         adapter = ImageAdapter()
-        val grid = RecyclerView(this).apply {
+        grid = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@MainActivity, span)
-            adapter = this@MainActivity.adapter
             clipToPadding = false
             setPadding(0, dp(12f), 0, dp(24f))
         }
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        updateMode()
+    }
+
+    private fun updateMode() {
+        val shapes = shapesMode
+        puzzleTab.isSelected = !shapes
+        shapesTab.isSelected = shapes
+        levelViews.forEach { it.visibility = if (shapes) View.GONE else View.VISIBLE }
+        grid.adapter = if (shapes) shapesAdapter else adapter
     }
 
     override fun onResume() {
@@ -212,6 +233,97 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private inner class ShapeLevelAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        private val counts = (2..ShapesActivity.MAX_COUNT).toList()
+
+        override fun getItemCount() = counts.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val card = AspectCard(this@MainActivity).apply {
+                layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
+                    val m = dp(8f)
+                    setMargins(m, m, m, m)
+                }
+                background = roundedBackground(Color.WHITE, dp(18f).toFloat())
+                elevation = dp(3f).toFloat()
+                isClickable = true
+                isFocusable = true
+                foreground = getDrawable(android.R.drawable.list_selector_background)
+            }
+            return object : RecyclerView.ViewHolder(card) {}
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val count = counts[position]
+            val card = holder.itemView as AspectCard
+            card.removeAllViews()
+            card.addView(ShapePreview(this@MainActivity, count), FrameLayout.LayoutParams(-1, -1))
+            card.contentDescription = getString(R.string.shapes_count, count)
+            card.setOnClickListener { startActivity(ShapesActivity.intent(this@MainActivity, count)) }
+        }
+    }
+}
+
+/** Shows [count] shapes in a row so a level can be recognised without reading. */
+class ShapePreview(context: Context, private val count: Int) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        val kinds = ShapeKind.entries.take(count)
+        val cols = if (count <= 3) count else (count + 1) / 2
+        val rows = if (count <= 3) 1 else 2
+        val cell = min(width / (cols + 0.5f), height / (rows + 0.5f))
+        val size = cell * 0.8f
+        val top = (height - rows * cell) / 2
+        kinds.forEachIndexed { i, kind ->
+            val row = i / cols
+            val inRow = if (row == rows - 1) count - row * cols else cols
+            val left = (width - inRow * cell) / 2
+            canvas.save()
+            canvas.translate(left + cell * (i % cols + 0.5f), top + cell * (row + 0.5f))
+            paint.color = kind.color
+            canvas.drawPath(kind.path(size), paint)
+            canvas.restore()
+        }
+    }
+}
+
+/** Big pill button for switching between the puzzle and shapes games. */
+class ModeTab(context: Context, icon: Int, label: String) : LinearLayout(context) {
+    private val iconView = ImageView(context).apply { setImageResource(icon) }
+    private val text = TextView(context).apply {
+        this.text = label
+        textSize = 20f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val p = context.dp(16f)
+        setPadding(p, 0, p + context.dp(4f), 0)
+        elevation = context.dp(3f).toFloat()
+        isClickable = true
+        isFocusable = true
+        addView(iconView, LayoutParams(context.dp(36f), context.dp(36f)).apply { marginEnd = context.dp(8f) })
+        addView(text)
+        contentDescription = label
+        refresh()
+    }
+
+    override fun setSelected(selected: Boolean) {
+        super.setSelected(selected)
+        refresh()
+    }
+
+    private fun refresh() {
+        val fg = if (isSelected) Color.WHITE else context.getColor(R.color.accent)
+        val bg = if (isSelected) context.getColor(R.color.selected) else Color.WHITE
+        background = roundedBackground(bg, context.dp(30f).toFloat())
+        iconView.setColorFilter(fg)
+        text.setTextColor(if (isSelected) Color.WHITE else context.getColor(R.color.text))
     }
 }
 

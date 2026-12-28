@@ -9,4 +9,7 @@
     <string name="again">Play again</string>
     <string name="next">Next picture</string>
     <string name="import_failed">Could not open that picture</string>
+    <string name="mode_puzzle">Puzzle</string>
+    <string name="mode_shapes">Shapes</string>
+    <string name="shapes_count">%d shapes</string>
 </resources>
