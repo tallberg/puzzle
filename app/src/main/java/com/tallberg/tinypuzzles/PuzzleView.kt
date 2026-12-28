@@ -110,6 +110,7 @@ class PuzzleView @JvmOverloads constructor(
     fun restart() {
         seed = System.nanoTime()
         complete = false
+        celebrateStart = 0L
         confetti.clear()
         dragging = null
         build()
