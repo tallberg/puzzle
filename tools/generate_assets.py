@@ -222,6 +222,94 @@ def duck():
     save(img, "puzzle_duck")
 
 
+SW = 400  # sticker size
+
+
+def sticker(name, draw):
+    """Single object on a transparent background, used by the shadow-matching game."""
+    img = Image.new("RGBA", (SW * S, SW * S), (0, 0, 0, 0))
+    draw(ImageDraw.Draw(img))
+    img = img.resize((SW, SW), Image.LANCZOS)
+    img.save(os.path.join(ROOT, "drawable-nodpi", "sticker_" + name + ".webp"), "WEBP", quality=90)
+
+
+def st_cat(d):
+    poly(d, [(90, 150), (110, 35), (195, 105)], "#FF9F3D")
+    poly(d, [(310, 150), (290, 35), (205, 105)], "#FF9F3D")
+    poly(d, [(112, 125), (120, 70), (165, 112)], "#FFC2D4")
+    poly(d, [(288, 125), (280, 70), (235, 112)], "#FFC2D4")
+    e(d, 200, 225, 150, 135, "#FF9F3D")
+    e(d, 200, 280, 75, 55, "#FFE0B8")
+    for x in [145, 255]:
+        e(d, x, 200, 26, 30, "white")
+        e(d, x + 4, 205, 14, 19, "#2E7D32")
+    poly(d, [(185, 255), (215, 255), (200, 272)], "#FF5C8A")
+
+
+def st_duck(d):
+    poly(d, [(330, 250), (390, 195), (370, 295)], "#FFD23F")
+    e(d, 225, 275, 145, 85, "#FFD23F")
+    e(d, 140, 150, 78, 78, "#FFD23F")
+    e(d, 245, 270, 75, 42, "#FFC400")
+    e(d, 120, 135, 12, 14, "#222222")
+    poly(d, [(72, 152), (15, 172), (72, 192)], "#FF8A3D")
+
+
+def st_fish(d):
+    poly(d, [(290, 200), (390, 115), (390, 285)], "#FF8A3D")
+    e(d, 185, 200, 150, 105, "#FF8A3D")
+    e(d, 150, 200, 15, 96, "white")
+    e(d, 220, 200, 15, 98, "white")
+    e(d, 90, 180, 22, 22, "white")
+    e(d, 95, 180, 11, 11, "#222222")
+
+
+def st_car(d):
+    r(d, 100, 105, 290, 200, "#E8343A", 30)
+    r(d, 25, 175, 375, 285, "#E8343A", 30)
+    r(d, 122, 125, 188, 185, "#BDE8FF", 8)
+    r(d, 202, 125, 270, 185, "#BDE8FF", 8)
+    for x in [105, 295]:
+        e(d, x, 290, 48, 48, "#333333")
+        e(d, x, 290, 18, 18, "#CCCCCC")
+    e(d, 360, 210, 12, 10, "#FFD23F")
+
+
+def st_rocket(d):
+    poly(d, [(145, 255), (100, 365), (175, 305)], "#E8343A")
+    poly(d, [(255, 255), (300, 365), (225, 305)], "#E8343A")
+    poly(d, [(165, 320), (200, 398), (235, 320)], "#FF9F3D")
+    e(d, 200, 215, 70, 160, "#DDE3EA")
+    poly(d, [(140, 125), (200, 25), (260, 125)], "#E8343A")
+    e(d, 200, 195, 32, 32, "#4CB6F0", outline="#9AA0A6", width=8)
+
+
+def st_house(d):
+    r(d, 255, 70, 295, 160, "#8B5A3C")
+    r(d, 80, 180, 320, 375, "#FF6B6B", 8)
+    poly(d, [(45, 200), (200, 45), (355, 200)], "#8B5A3C")
+    r(d, 170, 275, 230, 375, "#FFD23F", 25)
+    r(d, 102, 220, 152, 270, "#BDE8FF", 6)
+    r(d, 248, 220, 298, 270, "#BDE8FF", 6)
+
+
+def st_tree(d):
+    r(d, 178, 230, 222, 385, "#8B5A3C", 8)
+    e(d, 135, 195, 80, 72, "#3FAE4A")
+    e(d, 265, 195, 80, 72, "#3FAE4A")
+    e(d, 200, 140, 110, 105, "#3FAE4A")
+    for x, y in [(150, 170), (240, 120), (265, 215), (180, 240)]:
+        e(d, x, y, 16, 16, "#E8343A")
+
+
+def st_sun(d):
+    sun(d, 200, 200, rad=110)
+
+
+STICKERS = {"cat": st_cat, "duck": st_duck, "fish": st_fish, "car": st_car,
+            "rocket": st_rocket, "house": st_house, "tree": st_tree, "sun": st_sun}
+
+
 def tone_file(name, notes, rate=22050):
     """notes: list of (freq_start, freq_end, seconds, volume)."""
     frames = bytearray()
@@ -247,6 +335,8 @@ if __name__ == "__main__":
     os.makedirs(os.path.join(ROOT, "raw"), exist_ok=True)
     for fn in [house, fish, rainbow, car, flowers, cat, rocket, duck]:
         fn()
+    for name, draw in STICKERS.items():
+        sticker(name, draw)
     tone_file("pick", [(500, 700, 0.07, 0.4)])
     tone_file("snap", [(660, 990, 0.09, 0.7), (990, 1320, 0.12, 0.6)])
     tone_file("wrong", [(330, 250, 0.16, 0.45)])

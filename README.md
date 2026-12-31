@@ -1,6 +1,6 @@
 # Tiny Puzzles
 
-Puzzle games for toddlers (2–3 years), Android 8.0+. Two modes, switched with the big tabs on the home screen:
+Puzzle games for toddlers (2–3 years), Android 8.0+. Four games, switched with the big tabs on the home screen:
 
 **Puzzle** – jigsaw puzzles
 - 8 built-in pictures, plus "add your own" via the system photo picker (no permissions needed). Long-press an own photo to remove it.
@@ -11,6 +11,18 @@ Puzzle games for toddlers (2–3 years), Android 8.0+. Two modes, switched with 
 - Drag each coloured shape (circle, square, triangle, star, heart, diamond) onto its matching dashed outline.
 - Pick 2–5 shapes; "next" adds one more shape, up to 5.
 - Right shape snaps in; a wrong one plays a soft tone and glides back to the tray.
+
+**Shadows** – match pictures to their shadows
+- Drag a cat, duck, fish, car, rocket, house, tree or sun onto its grey silhouette.
+- 2–5 pictures per round, same rules as Shapes.
+
+**Colours** – colour sorting
+- Drag balls into the basket of the same colour.
+- Four levels: from 2 baskets with 2 balls each up to 4 baskets with 3 balls each.
+
+**Parental lock**
+- In a game, the home button must be held for 2 seconds (a ring fills up); a short tap only shows a hint.
+- The back button/gesture is ignored in games and on the home screen.
 
 ## Build
 

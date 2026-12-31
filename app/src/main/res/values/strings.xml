@@ -11,5 +11,8 @@
     <string name="import_failed">Could not open that picture</string>
     <string name="mode_puzzle">Puzzle</string>
     <string name="mode_shapes">Shapes</string>
-    <string name="shapes_count">%d shapes</string>
+    <string name="mode_shadows">Shadows</string>
+    <string name="mode_colors">Colours</string>
+    <string name="level_n">Level %d</string>
+    <string name="hold_to_exit">Hold the button to go home</string>
 </resources>
