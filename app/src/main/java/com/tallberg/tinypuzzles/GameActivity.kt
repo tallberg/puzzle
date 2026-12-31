@@ -1,5 +1,6 @@
 package com.tallberg.tinypuzzles
 
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -9,7 +10,9 @@ import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 
 /** Full-screen game shell: home button, sounds, and "again / next" buttons shown on completion. */
 abstract class GameActivity : ComponentActivity() {
@@ -17,6 +20,8 @@ abstract class GameActivity : ComponentActivity() {
     protected val handler = Handler(Looper.getMainLooper())
     protected lateinit var sounds: Sounds
     private lateinit var doneButtons: LinearLayout
+    private lateinit var holdHint: TextView
+    private val hideHint = Runnable { holdHint.animate().alpha(0f).withEndAction { holdHint.visibility = View.GONE } }
 
     /** Space in the top-right corner covered by the home button. */
     protected val reservedCorner: Float get() = dp(80f).toFloat()
@@ -35,11 +40,27 @@ abstract class GameActivity : ComponentActivity() {
         val root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.bg)) }
         root.addView(createGameView(), FrameLayout.LayoutParams(-1, -1))
 
-        val home = roundButton(R.drawable.ic_home, accent, 60f, getString(R.string.home)).apply {
-            setOnClickListener { finish() }
+        holdHint = TextView(this).apply {
+            text = getString(R.string.hold_to_exit)
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            setPadding(dp(16f), dp(10f), dp(16f), dp(10f))
+            background = roundedBackground(0xCC333333.toInt(), dp(20f).toFloat())
+            visibility = View.GONE
+        }
+        root.addView(holdHint, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            setMargins(dp(16f), dp(26f), dp(88f), dp(16f))
+        })
+
+        val home = HoldButton(this, R.drawable.ic_home, accent, getString(R.string.home)).apply {
+            onHeld = { finish() }
+            onTap = { showHoldHint() }
         }
         root.addView(home, FrameLayout.LayoutParams(dp(60f), dp(60f), Gravity.TOP or Gravity.END).apply {
             setMargins(dp(16f), dp(16f), dp(16f), dp(16f))
+        })
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = showHoldHint()
         })
 
         doneButtons = LinearLayout(this).apply {
@@ -69,6 +90,15 @@ abstract class GameActivity : ComponentActivity() {
             doneButtons.animate().scaleX(1f).scaleY(1f).setDuration(400)
                 .setInterpolator(OvershootInterpolator()).start()
         }, 1200)
+    }
+
+    /** Parental lock: a tap or the back gesture only explains that the home button must be held. */
+    private fun showHoldHint() {
+        holdHint.removeCallbacks(hideHint)
+        holdHint.animate().cancel()
+        holdHint.visibility = View.VISIBLE
+        holdHint.alpha = 1f
+        holdHint.postDelayed(hideHint, 2500)
     }
 
     private fun hideDone() {

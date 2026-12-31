@@ -3,9 +3,7 @@ package com.tallberg.tinypuzzles
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -21,10 +19,10 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Shape-matching board: faint outlines on the left, coloured shapes in the tray on the right.
- * A shape dropped on its own outline snaps in; anywhere else it glides back to the tray.
+ * Matching board: drop zones on the left, draggable tokens in the tray on the right.
+ * A token dropped on a matching zone with room snaps in; anywhere else it glides back to the tray.
  */
-class ShapesView @JvmOverloads constructor(
+class MatchView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
@@ -37,18 +35,23 @@ class ShapesView @JvmOverloads constructor(
     /** Space kept free in the top-right corner for overlay buttons. */
     var reservedCorner = 0f
 
-    private class Slot(val kind: ShapeKind, val x: Float, val y: Float)
+    private class Slot(val spec: SlotSpec, val x: Float, val y: Float) {
+        val held = mutableListOf<Token>()
+    }
 
-    private class Token(val kind: ShapeKind, val homeX: Float, val homeY: Float, val target: Slot) {
+    private class Token(val spec: TokenSpec, val homeX: Float, val homeY: Float) {
         var x = homeX
         var y = homeY
         var scale = 1f
         var goalScale = 1f
-        var placed = false
+        var slot: Slot? = null
+        var goalX = homeX
+        var goalY = homeY
+        val placed get() = slot != null
     }
 
     private val density = resources.displayMetrics.density
-    private var count = 0
+    private var makeRound: ((Random) -> MatchRound)? = null
     private var seed = 0L
     private val boardRect = RectF()
     private val trayRect = RectF()
@@ -56,7 +59,6 @@ class ShapesView @JvmOverloads constructor(
     private var tokens = mutableListOf<Token>()
     private var shapeSize = 0f
     private var trayScale = 1f
-    private val paths = mutableMapOf<ShapeKind, Path>()
 
     private var dragging: Token? = null
     private var dragPointer = -1
@@ -72,24 +74,11 @@ class ShapesView @JvmOverloads constructor(
         color = Color.WHITE
         setShadowLayer(6 * density, 0f, 2 * density, 0x30000000)
     }
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val slotFill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val slotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 4 * density
-        strokeJoin = Paint.Join.ROUND
-        pathEffect = DashPathEffect(floatArrayOf(12 * density, 8 * density), 0f)
-    }
-    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 4 * density
-        strokeJoin = Paint.Join.ROUND
-        color = 0xCCFFFFFF.toInt()
-    }
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26000000 }
 
-    fun newRound(count: Int) {
-        this.count = count.coerceIn(1, ShapeKind.entries.size)
+    /** Starts a fresh round; [round] is called again with the same seed if the view is resized. */
+    fun newRound(round: (Random) -> MatchRound) {
+        makeRound = round
         seed = System.nanoTime()
         complete = false
         celebrateStart = 0L
@@ -104,8 +93,10 @@ class ShapesView @JvmOverloads constructor(
     }
 
     private fun build() {
-        if (count == 0 || width == 0 || height == 0) return
+        val make = makeRound ?: return
+        if (width == 0 || height == 0) return
         val rnd = Random(seed)
+        val round = make(rnd)
         val pad = 16 * density
         val w = width.toFloat()
         val h = height.toFloat()
@@ -117,18 +108,19 @@ class ShapesView @JvmOverloads constructor(
             trayRect.set(pad, h * 0.55f + pad, w - pad, h - pad)
         }
 
-        val kinds = ShapeKind.entries.shuffled(rnd).take(count)
-        val boardGrid = grid(count, boardRect)
+        val boardGrid = grid(round.slots.size, boardRect)
         shapeSize = min(boardGrid.cellW, boardGrid.cellH) * 0.72f
-        paths.clear()
-        kinds.forEach { paths[it] = it.path(shapeSize) }
-        slots = kinds.mapIndexed { i, k -> boardGrid.center(i, k) }
+        slots = round.slots.mapIndexed { i, spec ->
+            val (x, y) = boardGrid.center(i)
+            Slot(spec, x, y)
+        }
 
-        val trayGrid = grid(count, trayRect)
+        val specs = round.tokens.shuffled(rnd)
+        val trayGrid = grid(specs.size, trayRect)
         trayScale = (min(trayGrid.cellW, trayGrid.cellH) * 0.8f / shapeSize).coerceAtMost(1f)
-        tokens = slots.shuffled(rnd).mapIndexed { i, slot ->
-            val home = trayGrid.center(i, slot.kind)
-            Token(slot.kind, home.x, home.y, slot).apply {
+        tokens = specs.mapIndexed { i, spec ->
+            val (x, y) = trayGrid.center(i)
+            Token(spec, x, y).apply {
                 scale = trayScale
                 goalScale = trayScale
             }
@@ -139,11 +131,11 @@ class ShapesView @JvmOverloads constructor(
         val cellW = rect.width() / cols
         val cellH = rect.height() / rows
 
-        fun center(i: Int, kind: ShapeKind): Slot {
+        fun center(i: Int): Pair<Float, Float> {
             val row = i / cols
             val inRow = if (row == rows - 1) n - row * cols else cols
             val offset = (cols - inRow) * cellW / 2
-            return Slot(kind, rect.left + offset + cellW * (i % cols + 0.5f), rect.top + cellH * (row + 0.5f))
+            return rect.left + offset + cellW * (i % cols + 0.5f) to rect.top + cellH * (row + 0.5f)
         }
     }
 
@@ -210,9 +202,12 @@ class ShapesView @JvmOverloads constructor(
 
     private fun drop(t: Token) {
         val near = shapeSize * 0.55f
-        if (hypot(t.x - t.target.x, t.y - t.target.y) < near) {
-            t.placed = true
-            t.goalScale = 1f
+        val slot = slots
+            .filter { it.spec.key == t.spec.key && it.held.size < it.spec.capacity }
+            .minByOrNull { hypot(t.x - it.x, t.y - it.y) }
+            ?.takeIf { hypot(t.x - it.x, t.y - it.y) < near }
+        if (slot != null) {
+            place(t, slot)
             tokens.remove(t)
             tokens.add(0, t)
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -228,6 +223,24 @@ class ShapesView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Single-item zones centre the token; larger zones line their tokens up side by side. */
+    private fun place(t: Token, slot: Slot) {
+        t.slot = slot
+        slot.held += t
+        val cap = slot.spec.capacity
+        if (cap == 1) {
+            t.goalScale = 1f
+            t.goalX = slot.x
+            t.goalY = slot.y
+            return
+        }
+        val scale = 0.85f / (cap + 0.3f)
+        val k = slot.held.size - 1
+        t.goalScale = scale
+        t.goalX = slot.x + (k - (cap - 1) / 2f) * shapeSize * scale * 0.95f
+        t.goalY = slot.y + shapeSize * 0.12f
+    }
+
     override fun onDraw(canvas: Canvas) {
         if (slots.isEmpty()) return
         val now = SystemClock.uptimeMillis()
@@ -239,13 +252,9 @@ class ShapesView @JvmOverloads constructor(
         canvas.drawRoundRect(boardRect, r, r, boardPaint)
 
         for (s in slots) {
-            val path = paths[s.kind] ?: continue
             canvas.save()
             canvas.translate(s.x, s.y)
-            slotFill.color = (s.kind.color and 0x00FFFFFF) or 0x30000000
-            slotStroke.color = (s.kind.color and 0x00FFFFFF) or 0xB0000000.toInt()
-            canvas.drawPath(path, slotFill)
-            canvas.drawPath(path, slotStroke)
+            s.spec.draw(canvas, shapeSize)
             canvas.restore()
         }
 
@@ -260,21 +269,15 @@ class ShapesView @JvmOverloads constructor(
         } else 0f
 
         for (t in tokens) {
-            val path = paths[t.kind] ?: continue
             val s = t.scale * (1f + bounce)
             canvas.save()
             canvas.translate(t.x, t.y)
             canvas.scale(s, s)
             if (!t.placed) {
                 val lift = if (t === dragging) 8 * density else 3 * density
-                canvas.save()
-                canvas.translate(lift / 2, lift)
-                canvas.drawPath(path, shadowPaint)
-                canvas.restore()
+                canvas.drawOval(-shapeSize * 0.36f + lift / 2, shapeSize * 0.38f + lift, shapeSize * 0.36f + lift / 2, shapeSize * 0.5f + lift, shadowPaint)
             }
-            fillPaint.color = t.kind.color
-            canvas.drawPath(path, fillPaint)
-            canvas.drawPath(path, edgePaint)
+            t.spec.draw(canvas, shapeSize)
             canvas.restore()
         }
 
@@ -295,8 +298,8 @@ class ShapesView @JvmOverloads constructor(
                 moving = true
             } else t.scale = t.goalScale
             if (t === dragging) continue
-            val gx = if (t.placed) t.target.x else t.homeX
-            val gy = if (t.placed) t.target.y else t.homeY
+            val gx = if (t.placed) t.goalX else t.homeX
+            val gy = if (t.placed) t.goalY else t.homeY
             if (abs(t.x - gx) > 0.5f || abs(t.y - gy) > 0.5f) {
                 t.x += (gx - t.x) * f
                 t.y += (gy - t.y) * f
